@@ -80,7 +80,7 @@ function NovaMissa({ anteriores, onCriada, onCancelar, dataInicial, musicas }) {
     if (error) return setMsg('Não foi possível criar: ' + error.message);
     let itens = [];
     if (f.base) {
-      const { data } = await supabase.from('missa_itens').select('momento, ordem, musica_id, tom, obs, capo').eq('celebracao_id', f.base).order('ordem');
+      const { data } = await supabase.from('missa_itens').select('momento, ordem, musica_id, oracao_id, tom, obs, capo').eq('celebracao_id', f.base).order('ordem');
       itens = (data || []).map(i => ({ ...i, celebracao_id: c.id }));
       const { data: esc } = await supabase.from('missa_escalas').select('musico_id, instrumento').eq('celebracao_id', f.base);
       if (esc?.length) await supabase.from('missa_escalas').insert(esc.map(e => ({ ...e, celebracao_id: c.id })));
@@ -153,9 +153,33 @@ function BuscarAntifona({ data, onAchou }) {
   );
 }
 
-function Item({ it, n, total, numero, data, tempo, musicas, porMomento, indicadas, momentoId, salmoDia, onMudar, onTirar, onDuplicar }) {
+// Momento sem música: a prece é escolhida da lista de Configurações › Orações
+const ehPrece = m => /^prece/i.test(m || '');
+
+function Item({ it, n, total, numero, data, tempo, musicas, porMomento, indicadas, momentoId, salmoDia, preces, onMudar, onTirar, onDuplicar }) {
   const [doYoutube, setDoYoutube] = useState(false);
   const [todosSalmos, setTodosSalmos] = useState(false);
+  // Momento Prece: em vez de música, escolhe-se uma prece cadastrada em Configurações › Orações
+  if (ehPrece(it.momento)) {
+    const escolhida = preces.find(x => x.id === it.oracao_id);
+    return (
+      <div className="item">
+        <div className="item-cab">
+          <span className="item-mom">{it.momento}</span>
+          <span className="row" style={{ gap: 4 }}>
+            <button className="sec mini" onClick={onDuplicar} title="Mais uma prece neste momento">+1</button>
+            <button className="sec mini" onClick={onTirar} aria-label="Tirar este momento">✕</button>
+          </span>
+        </div>
+        <select value={it.oracao_id || ''} onChange={e => onMudar({ oracao_id: e.target.value ? Number(e.target.value) : null })} style={{ width: '100%' }}>
+          <option value="">{preces.length ? '— escolher prece —' : '— nenhuma prece cadastrada —'}</option>
+          {preces.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        </select>
+        {it.oracao_id && !escolhida && <div className="falta">Esta prece não está mais disponível. Escolha outra.</div>}
+        {!preces.length && <div className="falta">Cadastre as preces em Configurações › Orações.</div>}
+      </div>
+    );
+  }
   const m = musicas.find(x => x.id === it.musica_id);
   // Só as músicas marcadas na Biblioteca para este momento
   const doMomento = indicadas[it.momento.toLowerCase()] || new Set();
@@ -223,7 +247,7 @@ function Item({ it, n, total, numero, data, tempo, musicas, porMomento, indicada
   );
 }
 
-function Detalhe({ id, musicos, musicas, porMomento, indicadas, momentos, onFechar, onMudou }) {
+function Detalhe({ id, musicos, musicas, porMomento, indicadas, momentos, preces, onFechar, onMudou }) {
   const [c, setC] = useState(null);
   const [itens, setItens] = useState([]);
   const [escala, setEscala] = useState([]);
@@ -251,7 +275,7 @@ function Detalhe({ id, musicos, musicas, porMomento, indicadas, momentos, onFech
   }
 
   async function tirar(it) {
-    if (it.musica_id && !confirm(`Tirar o momento "${it.momento}" desta missa?`)) return;
+    if ((it.musica_id || it.oracao_id) && !confirm(`Tirar o momento "${it.momento}" desta missa?`)) return;
     await supabase.from('missa_itens').delete().eq('id', it.id); carregar(); onMudou();
   }
   async function inserir(nome, depoisDe) {
@@ -298,7 +322,7 @@ function Detalhe({ id, musicos, musicas, porMomento, indicadas, momentos, onFech
   // número fixo de cada momento (opcionais ficam sem número)
   const numeroDe = Object.fromEntries(momentos.filter(m => m.numero).map(m => [m.nome.toLowerCase(), m.numero]));
   const escalados = musicos.filter(m => escala.some(e => e.musico_id === m.id));
-  const semMusica = itens.filter(i => !i.musica_id).length;
+  const semMusica = itens.filter(i => ehPrece(i.momento) ? !i.oracao_id : !i.musica_id).length;
   const textoZap = m => `Olá, ${m.nome.split(' ')[0]}! Missa ${dataLonga(c.data_hora)}${c.local ? ' · ' + c.local : ''}${c.titulo ? ' (' + c.titulo + ')' : ''}.\nAs músicas, letras e cifras estão no seu link:\n${linkPessoal(m.token)}`;
 
   return (
@@ -341,7 +365,7 @@ function Detalhe({ id, musicos, musicas, porMomento, indicadas, momentos, onFech
       <div>
         {itens.map((it, n) => (
           <Item key={it.id} it={it} n={n} total={itens.length} data={c.data_hora} tempo={c.tempo} numero={numeroDe[it.momento.toLowerCase()]} musicas={musicas} porMomento={porMomento} indicadas={indicadas}
-            momentoId={momentos.find(m => m.nome.toLowerCase() === it.momento.toLowerCase())?.id} salmoDia={salmoDia}
+            momentoId={momentos.find(m => m.nome.toLowerCase() === it.momento.toLowerCase())?.id} salmoDia={salmoDia} preces={preces}
             onMudar={campos => mudarItem(it, campos)} onTirar={() => tirar(it)} onDuplicar={() => inserir(it.momento, n)} />
         ))}
       </div>
@@ -386,6 +410,7 @@ export default function Missas({ alvo }) {
   const [musicos, setMusicos] = useState([]);
   const [musicas, setMusicas] = useState([]);
   const [momentos, setMomentos] = useState([]);
+  const [preces, setPreces] = useState([]); // preces que podem ser escolhidas no momento Prece
   const [historico, setHistorico] = useState([]);
   const [ligacoes, setLigacoes] = useState([]);
   const [nova, setNova] = useState(false);
@@ -400,18 +425,20 @@ export default function Missas({ alvo }) {
   const [verAnteriores, setVerAnteriores] = useState(false);
 
   const carregar = async () => {
-    const [a, b, d, e, g, h] = await Promise.all([
+    const [a, b, d, e, g, h, pr] = await Promise.all([
       supabase.from('missa_celebracoes').select('*').order('data_hora'),
-      supabase.from('missa_itens').select('celebracao_id, momento, musica_id'),
+      supabase.from('missa_itens').select('celebracao_id, momento, musica_id, oracao_id'),
       supabase.from('missa_musicos').select('*').order('nome'),
       supabase.from('missa_musicas').select('id, nome, artista, cifra, tom_original, tom_padrao, capo, tempos, obs').order('nome'),
       supabase.from('missa_momentos').select('*').order('ordem'),
-      supabase.from('missa_musicas_momentos').select('*')
+      supabase.from('missa_musicas_momentos').select('*'),
+      supabase.from('missa_oracoes').select('id, nome').eq('ativo', true).eq('grupo', 'final').neq('texto', '').order('ordem')
     ]);
+    setPreces(pr.data || []);
     setLigacoes(h.data || []);
     setLista(a.data || []);
     const r = {};
-    (b.data || []).forEach(i => { const x = (r[i.celebracao_id] ||= { total: 0, faltam: 0 }); x.total++; if (!i.musica_id) x.faltam++; });
+    (b.data || []).forEach(i => { const x = (r[i.celebracao_id] ||= { total: 0, faltam: 0 }); x.total++; if (ehPrece(i.momento) ? !i.oracao_id : !i.musica_id) x.faltam++; });
     setResumo(r); setHistorico(b.data || []);
     setMusicos(d.data || []); setMusicas(e.data || []); setMomentos(g.data || []);
   };
@@ -433,7 +460,7 @@ export default function Missas({ alvo }) {
   }, [ligacoes, momentos]);
 
   if (lista === null) return <p className="mut">Carregando…</p>;
-  if (aberta) return <Detalhe id={aberta} musicos={musicos} musicas={musicas} porMomento={porMomento} indicadas={indicadas} momentos={momentos}
+  if (aberta) return <Detalhe id={aberta} musicos={musicos} musicas={musicas} porMomento={porMomento} indicadas={indicadas} momentos={momentos} preces={preces}
     onMudou={carregar} onFechar={() => { setAberta(null); carregar(); }} />;
 
   const limite = Date.now() - 12 * 3600e3;

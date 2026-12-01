@@ -342,14 +342,17 @@ export default function Cerimonia() {
     itens = k >= 0 ? [...itens.slice(0, k), v, ...itens.slice(k)] : [...itens, v];
   }
   // Preces (só aos domingos e nas solenidades): Credo depois da Música durante a homilia (antes do Ofertório)
-  // e Alma de Cristo entre a Ação de Graças (10) e a Saída (11)
+  // Momento Prece (opcional, escolhido na montagem da missa): mostra a prece escolhida; sem escolha, não aparece
   const domingoOuSolenidade = new Date(d.data_hora).getDay() === 0
     || /solenidade/i.test(celebracaoDia + ' ' + (d.titulo || ''))
     || (!celebracaoDia && d.tempo === 'Solenidade / Festa');
   const precesCredo = domingoOuSolenidade ? (d.oracoes || []).filter(o => o.grupo === 'preces') : [];
-  const precesFinal = domingoOuSolenidade ? (d.oracoes || []).filter(o => o.grupo === 'final') : [];
+  itens = itens.flatMap(i => {
+    if (!/^prece/i.test(i.momento || '') || i.prece) return [i];
+    const o = (d.oracoes || []).find(x => x.id === i.oracao_id);
+    return o ? [{ ...i, prece: [o] }] : [];
+  });
   if (precesCredo.length) antesDoNumero(6, { id: 'preces-credo', prece: precesCredo, momento: 'Preces', numero: null });
-  if (precesFinal.length) antesDoNumero(11, { id: 'preces-final', prece: precesFinal, momento: 'Preces', numero: null });
   const escolherPrece = s2 => { setPreceSel(s2); gravarPref(chaveLocal(escala) + ':preces', s2); };
   // Oração Eucarística: seção sem número entre o Ofertório (6) e o Santo (7)
   const oracoes = (d.oracoes || []).filter(o => o.sigla !== 'SANTO' && (o.grupo || 'eucaristica') === 'eucaristica');
@@ -421,7 +424,7 @@ export default function Cerimonia() {
           {itens.map((i, n) => (
             <button key={i.id} type="button" className={'cer-menu-item' + (aberto === n ? ' on' : '')} aria-current={aberto === n ? 'step' : undefined} onClick={() => { abrir(n); setMenuAberto(false); }}>
               <span className="cer-menu-n">{n + 1}</span>
-              <span className="cer-menu-txt"><strong>{i.oe ? 'Oração Eucarística' : i.momento}</strong><span className="mut">{i.oe ? '' : (i.nome || (i.avulsa ? 'Buscar música' : ''))}</span></span>
+              <span className="cer-menu-txt"><strong>{i.oe ? 'Oração Eucarística' : i.momento}</strong><span className="mut">{i.oe ? '' : (i.nome || (i.prece ? i.prece[0].nome : null) || (i.avulsa ? 'Buscar música' : ''))}</span></span>
             </button>
           ))}
         </nav>
@@ -474,7 +477,7 @@ export default function Cerimonia() {
               <button type="button" className="cer-cab" onClick={() => abrir(n)} aria-expanded={ativo}>
                 <span className="cer-num cer-sem">✦</span>
                 <span style={{ flex: 1, textAlign: 'left' }}>
-                  <span className="cer-momento">Preces</span>
+                  <span className="cer-momento">{i.momento}</span>
                   <span className="cer-musica">{sel.nome}</span>
                 </span>
                 <span aria-hidden="true">{ativo ? '▾' : '▸'}</span>
