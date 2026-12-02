@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dataLonga, fmtData, fmtHora, juntarDataHora, TIPOS_EVENTO } from '@/lib/util';
+import LegendaBatismo from '@/components/LegendaBatismo';
 import { carregarBiblioteca } from '@/lib/biblioteca';
 import CampoDataHora from './campoData';
 import BuscaMusicas from '@/components/BuscaMusicas';
@@ -105,6 +106,8 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
           <ConviteBotao evento missaId={id} dataHora={ev.data_hora} titulo={ev.nome || ev.tipo} />
         </div>
       </div>
+
+      {ev.tipo === 'Batismo' && <div style={{ marginTop: 12 }}><LegendaBatismo aberta={false} /></div>}
 
       <h2 style={{ marginTop: 20 }}>Músicas <span className="mut" style={{ fontFamily: 'inherit', fontSize: '.9rem', fontWeight: 400 }}>· {lista.length}</span></h2>
       {lista.length === 0 && <p className="mut">Nenhuma música ainda. Busque abaixo e toque em “+ Adicionar”.</p>}

@@ -14,6 +14,7 @@ import CifraPre from '@/components/CifraPre';
 import TextoOracao from '@/components/TextoOracao';
 import { CONJUNTOS_MISTERIOS, conjuntoDosMisterios } from '@/lib/misterios';
 import CalibrarVoz from '@/components/CalibrarVoz';
+import LegendaBatismo from '@/components/LegendaBatismo';
 
 // Modo evento: a playlist do evento, música a música, com "Já toquei", troca de ordem
 // e músicas novas no fim. Fica guardado no aparelho para abrir sem internet.
@@ -259,6 +260,8 @@ export default function ModoEvento() {
         <p className="mut" style={{ fontSize: '.8rem', margin: '8px 0 0' }}>Pedal ou teclado: ← rolagem · → próxima música · ↑ ↓ mover o texto</p>
         {msg && <p className={msg.startsWith('Pronto') ? 'okmsg' : 'err'} style={{ margin: '8px 0 0' }}>{msg}</p>}
       </div>
+
+      {ev.tipo === 'Batismo' && <LegendaBatismo />}
 
       {ev.tipo === 'Terço' && (() => {
         const escolhido = conjuntoDosMisterios(ev.misterios);
