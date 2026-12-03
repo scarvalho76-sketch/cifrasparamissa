@@ -14,7 +14,7 @@ import CifraPre from '@/components/CifraPre';
 import TextoOracao from '@/components/TextoOracao';
 import { CONJUNTOS_MISTERIOS, conjuntoDosMisterios } from '@/lib/misterios';
 import CalibrarVoz from '@/components/CalibrarVoz';
-import LegendaBatismo from '@/components/LegendaBatismo';
+import LegendaBatismo, { PARTES_BATISMO } from '@/components/LegendaBatismo';
 
 // Modo evento: a playlist do evento, música a música, com "Já toquei", troca de ordem
 // e músicas novas no fim. Fica guardado no aparelho para abrir sem internet.
@@ -68,7 +68,7 @@ export default function ModoEvento() {
     }
     const [a, b] = await Promise.all([
       supabase.from('missa_eventos').select('*').eq('id', id).maybeSingle(),
-      supabase.from('missa_evento_musicas').select(`id, ordem, tocada, tom, capo, musica_id, missa_musicas(${CAMPOS})`).eq('evento_id', id).order('ordem')
+      supabase.from('missa_evento_musicas').select(`id, ordem, tocada, tom, capo, musica_id, parte, missa_musicas(${CAMPOS})`).eq('evento_id', id).order('ordem')
     ]);
     if (a.error) throw a.error;
     if (!a.data) { // não é do administrador: é evento de amigo, aberto só para ver
@@ -301,7 +301,7 @@ export default function ModoEvento() {
               <button type="button" className="cer-cab" onClick={() => abrir(n)} aria-expanded={ativo} style={{ flex: 1 }}>
                 <span className="cer-num">{n + 1}</span>
                 <span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
-                  <span className="cer-momento">{it.tocada ? '✓ já tocada' : 'Música'}</span>
+                  <span className="cer-momento">{it.tocada ? '✓ já tocada' : (ev.tipo === 'Batismo' && PARTES_BATISMO[it.parte - 1] ? it.parte + ' · ' + PARTES_BATISMO[it.parte - 1] : 'Música')}</span>
                   <span className="cer-musica">{m.nome || 'Música removida da Biblioteca'}{m.artista ? <span className="mut"> · {m.artista}</span> : null}</span>
                 </span>
                 <span aria-hidden="true">{ativo ? '▾' : '▸'}</span>

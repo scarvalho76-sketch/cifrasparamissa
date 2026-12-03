@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dataLonga, fmtData, fmtHora, juntarDataHora, TIPOS_EVENTO } from '@/lib/util';
-import LegendaBatismo from '@/components/LegendaBatismo';
+import LegendaBatismo, { PARTES_BATISMO } from '@/components/LegendaBatismo';
 import { carregarBiblioteca } from '@/lib/biblioteca';
 import CampoDataHora from './campoData';
 import BuscaMusicas from '@/components/BuscaMusicas';
@@ -77,6 +77,7 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
     if (error) return setMsg('Não foi possível adicionar: ' + error.message);
     carregar(); onMudou();
   }
+  async function mudarParte(it, parte) { const { error } = await supabase.from('missa_evento_musicas').update({ parte }).eq('id', it.id); if (error) setMsg('Não foi possível salvar: ' + error.message); carregar(); }
   async function tirar(it) { await supabase.from('missa_evento_musicas').delete().eq('id', it.id); carregar(); onMudou(); }
   async function mover(n, d) {
     const nova = [...lista]; [nova[n], nova[n + d]] = [nova[n + d], nova[n]]; setLista(nova);
@@ -120,6 +121,12 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
               <span style={{ flex: 1, minWidth: 0 }}>
                 <strong>{m?.nome || 'Música removida da Biblioteca'}</strong>{m?.artista ? <span className="mut"> · {m.artista}</span> : null}
                 {it.tocada && <span className="mut" style={{ fontSize: '.8rem' }}> · já tocada</span>}
+                {ev.tipo === 'Batismo' && (
+                  <select value={it.parte || ''} onChange={e => mudarParte(it, e.target.value ? Number(e.target.value) : null)} aria-label="Parte do batismo" style={{ display: 'block', width: '100%', margin: '4px 0 0' }}>
+                    <option value="">— parte do batismo —</option>
+                    {PARTES_BATISMO.map((p, k) => <option key={p} value={k + 1}>{k + 1} · {p}</option>)}
+                  </select>
+                )}
               </span>
               <button className="sec mini" onClick={() => mover(n, -1)} disabled={n === 0} aria-label="Subir">▲</button>
               <button className="sec mini" onClick={() => mover(n, 1)} disabled={n === lista.length - 1} aria-label="Descer">▼</button>
