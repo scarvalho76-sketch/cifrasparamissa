@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dataLonga, fmtData, fmtHora, juntarDataHora, TIPOS_EVENTO } from '@/lib/util';
 import LegendaBatismo, { PARTES_BATISMO } from '@/components/LegendaBatismo';
-import { rotuloMisterio } from '@/lib/misterios';
+import { rotuloMisterio, CONJUNTOS_MISTERIOS, conjuntoDosMisterios } from '@/lib/misterios';
 import { carregarBiblioteca } from '@/lib/biblioteca';
 import CampoDataHora from './campoData';
 import BuscaMusicas from '@/components/BuscaMusicas';
@@ -79,6 +79,11 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
     carregar(); onMudou();
   }
   async function mudarParte(it, parte) { const { error } = await supabase.from('missa_evento_musicas').update({ parte }).eq('id', it.id); if (error) setMsg('Não foi possível salvar: ' + error.message); carregar(); }
+  async function escolherMisterios(conjunto) {
+    setEv({ ...ev, misterios: conjunto });
+    const { error } = await supabase.from('missa_eventos').update({ misterios: conjunto }).eq('id', id);
+    if (error) setMsg('Não foi possível salvar os mistérios: ' + error.message);
+  }
   async function tirar(it) { await supabase.from('missa_evento_musicas').delete().eq('id', it.id); carregar(); onMudou(); }
   async function mover(n, d) {
     const nova = [...lista]; [nova[n], nova[n + d]] = [nova[n + d], nova[n]]; setLista(nova);
@@ -110,6 +115,21 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
       </div>
 
       {ev.tipo === 'Batismo' && <div style={{ marginTop: 12 }}><LegendaBatismo aberta={false} /></div>}
+      {ev.tipo === 'Terço' && (() => {
+        const escolhido = conjuntoDosMisterios(ev.misterios);
+        return (
+          <div className="card" style={{ borderTopColor: 'var(--ouro)', marginTop: 12 }}>
+            <strong>Mistérios do terço</strong>
+            <div className="chips" style={{ margin: '8px 0' }}>
+              {CONJUNTOS_MISTERIOS.map(c => <button key={c.chave} type="button" className={'chip' + (ev.misterios === c.chave ? ' on' : '')} onClick={() => escolherMisterios(c.chave)}>{c.nome}</button>)}
+            </div>
+            {escolhido ? <>
+              <p className="mut" style={{ margin: '4px 0 6px', fontSize: '.9rem' }}>{escolhido.nome} · rezados {escolhido.dias}</p>
+              <ol style={{ margin: 0, paddingLeft: 20 }}>{escolhido.lista.map(t => <li key={t}>{t}</li>)}</ol>
+            </> : <p className="mut" style={{ margin: '8px 0 0' }}>Escolha o conjunto de mistérios acima.</p>}
+          </div>
+        );
+      })()}
 
       <h2 style={{ marginTop: 20 }}>Músicas <span className="mut" style={{ fontFamily: 'inherit', fontSize: '.9rem', fontWeight: 400 }}>· {lista.length}</span></h2>
       {lista.length === 0 && <p className="mut">Nenhuma música ainda. Busque abaixo e toque em “+ Adicionar”.</p>}
