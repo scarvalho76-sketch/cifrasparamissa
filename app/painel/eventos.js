@@ -123,10 +123,10 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
                 <strong>{m?.nome || 'Música removida da Biblioteca'}</strong>{m?.artista ? <span className="mut"> · {m.artista}</span> : null}
                 {it.tocada && <span className="mut" style={{ fontSize: '.8rem' }}> · já tocada</span>}
                 {(ev.tipo === 'Batismo' || ev.tipo === 'Terço') && (
-                  <select value={it.parte || ''} onChange={e => mudarParte(it, e.target.value ? Number(e.target.value) : null)} aria-label={ev.tipo === 'Terço' ? 'Mistério' : 'Parte do batismo'} style={{ display: 'block', width: '100%', margin: '4px 0 0' }}>
-                    <option value="">{ev.tipo === 'Terço' ? '— mistério —' : '— parte do batismo —'}</option>
+                  <select value={it.parte ?? ''} onChange={e => mudarParte(it, e.target.value !== '' ? Number(e.target.value) : null)} aria-label={ev.tipo === 'Terço' ? 'Mistério' : 'Parte do batismo'} style={{ display: 'block', width: '100%', margin: '4px 0 0' }}>
+                    <option value="">{ev.tipo === 'Terço' ? '— canto inicial ou mistério —' : '— parte do batismo —'}</option>
                     {ev.tipo === 'Terço'
-                      ? [1, 2, 3, 4, 5].map(k => <option key={k} value={k}>{rotuloMisterio(k, ev.misterios)}</option>)
+                      ? [0, 1, 2, 3, 4, 5].map(k => <option key={k} value={k}>{rotuloMisterio(k, ev.misterios)}</option>)
                       : PARTES_BATISMO.map((p, k) => <option key={p} value={k + 1}>{k + 1} · {p}</option>)}
                   </select>
                 )}
