@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { dataLonga, fmtData, fmtHora, juntarDataHora, TIPOS_EVENTO } from '@/lib/util';
 import LegendaBatismo, { PARTES_BATISMO } from '@/components/LegendaBatismo';
+import { rotuloMisterio } from '@/lib/misterios';
 import { carregarBiblioteca } from '@/lib/biblioteca';
 import CampoDataHora from './campoData';
 import BuscaMusicas from '@/components/BuscaMusicas';
@@ -121,10 +122,12 @@ function Detalhe({ id, biblio, onFechar, onMudou }) {
               <span style={{ flex: 1, minWidth: 0 }}>
                 <strong>{m?.nome || 'Música removida da Biblioteca'}</strong>{m?.artista ? <span className="mut"> · {m.artista}</span> : null}
                 {it.tocada && <span className="mut" style={{ fontSize: '.8rem' }}> · já tocada</span>}
-                {ev.tipo === 'Batismo' && (
-                  <select value={it.parte || ''} onChange={e => mudarParte(it, e.target.value ? Number(e.target.value) : null)} aria-label="Parte do batismo" style={{ display: 'block', width: '100%', margin: '4px 0 0' }}>
-                    <option value="">— parte do batismo —</option>
-                    {PARTES_BATISMO.map((p, k) => <option key={p} value={k + 1}>{k + 1} · {p}</option>)}
+                {(ev.tipo === 'Batismo' || ev.tipo === 'Terço') && (
+                  <select value={it.parte || ''} onChange={e => mudarParte(it, e.target.value ? Number(e.target.value) : null)} aria-label={ev.tipo === 'Terço' ? 'Mistério' : 'Parte do batismo'} style={{ display: 'block', width: '100%', margin: '4px 0 0' }}>
+                    <option value="">{ev.tipo === 'Terço' ? '— mistério —' : '— parte do batismo —'}</option>
+                    {ev.tipo === 'Terço'
+                      ? [1, 2, 3, 4, 5].map(k => <option key={k} value={k}>{rotuloMisterio(k, ev.misterios)}</option>)
+                      : PARTES_BATISMO.map((p, k) => <option key={p} value={k + 1}>{k + 1} · {p}</option>)}
                   </select>
                 )}
               </span>

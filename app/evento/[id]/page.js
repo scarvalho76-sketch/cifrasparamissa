@@ -12,7 +12,7 @@ import { destacarPartes } from '@/components/Destaque';
 import ConviteBotao from '@/components/ConviteBotao';
 import CifraPre from '@/components/CifraPre';
 import TextoOracao from '@/components/TextoOracao';
-import { CONJUNTOS_MISTERIOS, conjuntoDosMisterios } from '@/lib/misterios';
+import { CONJUNTOS_MISTERIOS, conjuntoDosMisterios, rotuloMisterio } from '@/lib/misterios';
 import CalibrarVoz from '@/components/CalibrarVoz';
 import LegendaBatismo, { PARTES_BATISMO } from '@/components/LegendaBatismo';
 
@@ -301,7 +301,7 @@ export default function ModoEvento() {
               <button type="button" className="cer-cab" onClick={() => abrir(n)} aria-expanded={ativo} style={{ flex: 1 }}>
                 <span className="cer-num">{n + 1}</span>
                 <span style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
-                  <span className="cer-momento">{it.tocada ? '✓ já tocada' : (ev.tipo === 'Batismo' && PARTES_BATISMO[it.parte - 1] ? it.parte + ' · ' + PARTES_BATISMO[it.parte - 1] : 'Música')}</span>
+                  <span className="cer-momento">{it.tocada ? '✓ já tocada' : (ev.tipo === 'Batismo' && PARTES_BATISMO[it.parte - 1] ? it.parte + ' · ' + PARTES_BATISMO[it.parte - 1] : ev.tipo === 'Terço' && it.parte ? rotuloMisterio(it.parte, ev.misterios) : 'Música')}</span>
                   <span className="cer-musica">{m.nome || 'Música removida da Biblioteca'}{m.artista ? <span className="mut"> · {m.artista}</span> : null}</span>
                 </span>
                 <span aria-hidden="true">{ativo ? '▾' : '▸'}</span>
