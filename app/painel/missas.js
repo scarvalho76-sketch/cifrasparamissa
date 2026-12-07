@@ -429,7 +429,7 @@ export default function Missas({ alvo }) {
       supabase.from('missa_celebracoes').select('*').order('data_hora'),
       supabase.from('missa_itens').select('celebracao_id, momento, musica_id, oracao_id'),
       supabase.from('missa_musicos').select('*').order('nome'),
-      supabase.from('missa_musicas').select('id, nome, artista, cifra, tom_original, tom_padrao, capo, tempos, obs').order('nome'),
+      supabase.from('missa_musicas').select('id, nome, artista, cifra, tom_original, tom_padrao, capo, tempos, obs, cancao_nova').order('nome'),
       supabase.from('missa_momentos').select('*').order('ordem'),
       supabase.from('missa_musicas_momentos').select('*'),
       supabase.from('missa_oracoes').select('id, nome').eq('ativo', true).eq('grupo', 'final').neq('texto', '').order('ordem')
