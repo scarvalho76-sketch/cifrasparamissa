@@ -16,7 +16,7 @@ import Paginacao, { paginar } from '@/components/Paginacao';
 // Biblioteca de letras e cifras das missas: uma ficha por música (nome + artista).
 // Mesma lógica do Sonata Casamentos: cifra única, letra tirada da cifra, transposição pelo tom original.
 const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '.9rem', lineHeight: 1.45, whiteSpace: 'pre', overflowX: 'auto' };
-const vazio = { nome: '', artista: '', tom_original: '', tom_padrao: '', capo: 0, letra: '', cifra: '', grade: '', obs: '', video: '' };
+const vazio = { nome: '', artista: '', tom_original: '', tom_padrao: '', capo: 0, letra: '', cifra: '', grade: '', obs: '', video: '', cancao_nova: false };
 
 // youtube: abre já com o campo do link em destaque; momentoId: a música nova já fica marcada nesse momento
 export function Editor({ ficha, inicial, onSalvo, onCancelar, existentes, youtube = false, momentoId = null, obsPadrao = '', salmo = null }) {
@@ -86,6 +86,7 @@ export function Editor({ ficha, inicial, onSalvo, onCancelar, existentes, youtub
       nome: f.nome.trim(), artista: f.artista.trim(), tom_original: f.tom_original.trim(), tom_padrao: f.tom_padrao.trim(), capo: Number(f.capo) || 0,
       letra: f.letra.replace(/\s+$/, ''), cifra: f.cifra.replace(/\s+$/, ''), grade: f.grade.replace(/\s+$/, ''), obs: f.obs.trim(),
       video: linkDoVideo(f.video) || f.video.trim(),
+      cancao_nova: !!f.cancao_nova,
       atualizado_em: new Date().toISOString()
     };
     const alvo = f.id || outra?.id;
@@ -147,6 +148,10 @@ export function Editor({ ficha, inicial, onSalvo, onCancelar, existentes, youtub
         </div>
       )}
       {salmo && f.cifra.trim() && <div style={{ margin: '-4px 0 12px' }}><ConferirSalmo cifra={f.cifra} letra={f.letra} salmo={salmo} aberto /></div>}
+      <label className="ev-check" style={{ marginBottom: 12 }}>
+        <input type="checkbox" checked={!!f.cancao_nova} onChange={e => setF({ ...f, cancao_nova: e.target.checked })} />
+        Canção Nova
+      </label>
       <div className="grade2">
         <div>
           <label>Tom em que a cifra foi escrita</label>
@@ -344,6 +349,7 @@ export default function Biblioteca() {
             {x.tom_original ? <span className="chip" style={{ cursor: 'default' }}>Tom original: {x.tom_original}</span> : selo(false, 'Tom original')}
             {x.tom_padrao && <span className="chip on" style={{ cursor: 'default' }}>Eu canto em: {x.tom_padrao}</span>}
             {x.capo > 0 && <span className="chip on" style={{ cursor: 'default' }}>Capo {x.capo}ª casa</span>}
+            {x.cancao_nova && <span className="chip on" style={{ cursor: 'default' }}>Canção Nova</span>}
           </div>
           <div className="chips" aria-label="Momentos desta música" style={{ alignItems: 'center', borderTop: '1px dashed var(--line)', paddingTop: 8 }}>
             <span className="mut" style={{ fontSize: '.85rem', marginRight: 2 }}>Momentos:</span>
