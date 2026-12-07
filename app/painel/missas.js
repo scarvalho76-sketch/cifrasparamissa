@@ -195,7 +195,7 @@ function Item({ it, n, total, numero, data, tempo, musicas, porMomento, indicada
   return (
     <div className="item">
       <div className="item-cab">
-        <span className="item-mom">{numero ? numero + '. ' : ''}{it.momento}</span>
+        <span className="item-mom">{numero ? numero + '. ' : ''}{it.momento}{m?.cancao_nova && <span className="chip on" style={{ cursor: 'default', marginLeft: 8, fontSize: '.75rem' }}>★ Canção Nova</span>}</span>
         <span className="row" style={{ gap: 4 }}>
           <button className="sec mini" onClick={onDuplicar} title="Mais uma música neste momento">+1</button>
           <button className="sec mini" onClick={onTirar} aria-label="Tirar este momento">✕</button>
@@ -204,8 +204,8 @@ function Item({ it, n, total, numero, data, tempo, musicas, porMomento, indicada
       <div className="item-campos">
         <select value={it.musica_id || ''} onChange={e => onMudar({ musica_id: e.target.value || null, tom: '' })} style={{ width: '100%' }}>
           <option value="">{doDia ? (marcadas.length ? '— escolher melodia do salmo de hoje —' : '— nenhuma melodia para o salmo de hoje —') : marcadas.length ? '— escolher música —' : '— nenhuma música marcada —'}</option>
-          {marcadas.map(x => <option key={x.id} value={x.id}>{x.nome}{x.artista ? ' · ' + x.artista : ''}{x.outroRefrao ? ' (mesmo salmo, outro refrão)' : ''}</option>)}
-          {foraDaLista && <option value={m.id}>{m.nome}{m.artista ? ' · ' + m.artista : ''} ({doDia ? 'não é do salmo de hoje' : doMomento.has(m.id) ? `não é do tempo ${tempo}` : `não marcada para ${it.momento}`})</option>}
+          {marcadas.map(x => <option key={x.id} value={x.id} style={x.cancao_nova ? { fontWeight: 700, color: 'var(--ouro)' } : undefined}>{x.cancao_nova ? '★ ' : ''}{x.nome}{x.artista ? ' · ' + x.artista : ''}{x.outroRefrao ? ' (mesmo salmo, outro refrão)' : ''}</option>)}
+          {foraDaLista && <option value={m.id}>{m.cancao_nova ? '★ ' : ''}{m.nome}{m.artista ? ' · ' + m.artista : ''} ({doDia ? 'não é do salmo de hoje' : doMomento.has(m.id) ? `não é do tempo ${tempo}` : `não marcada para ${it.momento}`})</option>}
         </select>
         <input key={'t' + it.id + it.musica_id} defaultValue={it.tom} placeholder={m?.tom_padrao || m?.tom_original || 'Tom'} aria-label="Tom"
           onBlur={e => e.target.value.trim() !== it.tom && onMudar({ tom: e.target.value.trim() })} />
