@@ -113,7 +113,7 @@ export async function arquivoDaPartitura(p) {
   let jwt = null;
   try { jwt = (await supabase.auth.getSession()).data.session?.access_token || lerConta()?.jwt || null; } catch {}
   if (jwt) headers.Authorization = 'Bearer ' + jwt;
-  const r = await fetch(`/api/partitura?m=${a.missa}&p=${p.id}${a.token ? '&t=' + a.token : ''}${a.convite ? '&c=' + a.convite : ''}`, { headers });
+  const r = await fetch(`/api/partitura?${a.evento ? 'e=' + a.evento : 'm=' + a.missa}&p=${p.id}${a.token ? '&t=' + a.token : ''}${a.convite ? '&c=' + a.convite : ''}`, { headers });
   if (!r.ok) throw new Error('Sem acesso a esta partitura');
   const data = await r.blob();
   try {

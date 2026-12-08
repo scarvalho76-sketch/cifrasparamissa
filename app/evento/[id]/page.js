@@ -15,6 +15,7 @@ import TextoOracao from '@/components/TextoOracao';
 import { CONJUNTOS_MISTERIOS, conjuntoDosMisterios, rotuloMisterio } from '@/lib/misterios';
 import CalibrarVoz from '@/components/CalibrarVoz';
 import LegendaBatismo, { PARTES_BATISMO } from '@/components/LegendaBatismo';
+import { VerPartitura, arquivoDaPartitura } from '@/components/Partituras';
 
 // Modo evento: a playlist do evento, música a música, com "Já toquei", troca de ordem
 // e músicas novas no fim. Fica guardado no aparelho para abrir sem internet.
@@ -25,13 +26,15 @@ const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } c
 const meioTom = n => (n > 0 ? '+' : '') + (n / 2).toLocaleString('pt-BR') + ' tom';
 const CAMPOS = 'nome, artista, cifra, letra, grade, tom_original, tom_padrao, capo, video';
 
-async function guardarPagina() {
+async function guardarPagina(comPartituras = false) {
   if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error('Este navegador não permite guardar a página para uso sem internet.');
   await navigator.serviceWorker.register('/sw.js');
   await navigator.serviceWorker.ready;
   const arquivos = performance.getEntriesByType('resource').map(r => r.name)
     .filter(u => u.startsWith(location.origin) && new URL(u).pathname.startsWith('/_next/static/'));
+  if (comPartituras) await import('pdfjs-dist'); // leitor de PDF também fica guardado
   const cache = await caches.open(CACHE);
+  if (comPartituras) await cache.add('/pdf.worker.min.mjs').catch(() => {});
   await cache.addAll([...new Set([location.pathname, '/emblema.webp', ...arquivos])]);
 }
 
@@ -59,12 +62,21 @@ export default function ModoEvento() {
   const [verFixa, setVerFixa] = useState(false);
   const [ajusteFixa, setAjusteFixa] = useState(0); // meios tons ajustados só nesta tela (não é guardado)
 
+  // partituras das músicas do evento (a função do banco confere o acesso: login, amigo ou convite)
+  async function juntarPartituras(novo, cv) {
+    try {
+      const { data, error } = await supabase.rpc('missa_evento_partituras', { p_evento: id, p_convite: cv || null });
+      if (error) throw error;
+      const por = {}; (data || []).forEach(p => { (por[p.musica_id] ||= []).push(p); });
+      return { ...novo, itens: novo.itens.map(i => ({ ...i, partituras: por[i.musica_id] || [] })) };
+    } catch { return novo; }
+  }
   async function carregar(cv = convite) {
     if (cv) { // convidado: dados pela função do banco, só leitura
       const { data, error } = await supabase.rpc('evento_dados', { p_id: id, p_convite: cv });
       if (error) throw error;
       const novo = { ...data, convidado: true, salvo_em: new Date().toISOString() };
-      setD(novo); gravar(chave(id), novo); return novo;
+      const final = await juntarPartituras(novo, cv); setD(final); gravar(chave(id), final); return final;
     }
     const [a, b] = await Promise.all([
       supabase.from('missa_eventos').select('*').eq('id', id).maybeSingle(),
@@ -75,10 +87,10 @@ export default function ModoEvento() {
       const { data, error } = await supabase.rpc('missa_evento_admin', { p_id: id });
       if (error) throw error;
       const novo = { ...data, convidado: true, amigo: true, salvo_em: new Date().toISOString() };
-      setD(novo); gravar(chave(id), novo); return novo;
+      const final = await juntarPartituras(novo, cv); setD(final); gravar(chave(id), final); return final;
     }
     const novo = { evento: a.data, itens: (b.data || []).map(x => ({ ...x, m: x.missa_musicas || null })), salvo_em: new Date().toISOString() };
-    setD(novo); gravar(chave(id), novo); return novo;
+    const final = await juntarPartituras(novo, cv); setD(final); gravar(chave(id), final); return final;
   }
 
   // Evento de Adoração: as preces cadastradas em Configurações › Orações (guardadas para uso sem internet)
@@ -172,11 +184,15 @@ export default function ModoEvento() {
   }
   async function baixar() {
     setBaixando(true); setMsg('');
-    try { await carregar(); await guardarPagina(); gravar(chave(id) + ':pagina', 1); setMsg('Pronto: este evento abre neste aparelho mesmo sem internet.'); }
+    try { const r = await carregar(); const parts = (r?.itens || []).flatMap(partsDe); await guardarPagina(parts.length > 0); for (const p of parts) await arquivoDaPartitura(p).catch(() => {}); gravar(chave(id) + ':pagina', 1); setMsg('Pronto: este evento abre neste aparelho mesmo sem internet.'); }
     catch (e) { setMsg('Não foi possível guardar agora: ' + (e.message || 'tente de novo com internet.')); }
     setBaixando(false);
   }
   const mudarFonte = dlt => { const v = Math.min(2, Math.max(0.7, Math.round((fonte + dlt) * 10) / 10)); setFonte(v); gravarPref('missa:fonte', v); };
+  const [partSel, setPartSel] = useState({});
+  useEffect(() => { setPartSel(lerPref(chave(id) + ':partituras', {})); }, [id]);
+  const partsDe = i => (i.partituras || []).map(p => ({ ...p, acesso: { evento: id, convite } }));
+  const trocarPartitura = (itemId, pid) => { const novo = { ...partSel, [itemId]: pid }; setPartSel(novo); gravarPref(chave(id) + ':partituras', novo); };
   const mudarFormato = v => { setFormato(v); gravarPref('missa:formato', v); };
   // Tom que vale para a música: o último usado pelo cantor; se não houver, o cadastrado no evento ou na Biblioteca
   const tomDe = it => (it.musica_id && tons[it.musica_id]) || it.tom || it.m?.tom_padrao || it.m?.tom_original || '';
@@ -216,6 +232,7 @@ export default function ModoEvento() {
   if (d === undefined && !erro) return <div className="wrap">Carregando…</div>;
   if (!d) return <div className="wrap"><div className="card" style={{ marginTop: 24 }}><h1>Modo evento</h1><p className="err">{erro}</p></div></div>;
   const ev = d.evento; const itens = d.itens;
+  const temPartitura = itens.some(i => i.partituras?.length);
   const mostraCifra = formato !== 'letra';
   const algumCapo = mostraCifra && itens.some(i => (i.capo ?? i.m?.capo) > 0);
   const tocadas = itens.filter(i => i.tocada).length;
@@ -240,7 +257,7 @@ export default function ModoEvento() {
           <button type="button" className="sec cer-mini" onClick={() => mudarFonte(-0.1)} aria-label="Diminuir texto">A−</button>
           <button type="button" className="sec cer-mini" onClick={() => mudarFonte(0.1)} aria-label="Aumentar texto">A+</button>
           <span className="row" style={{ gap: 6, marginLeft: 'auto' }}>
-            {[['letra', 'Letra'], ['cifra', 'Cifra'], ['grade', 'Grade'], ['graus', 'Graus']].map(([k, t]) => <button key={k} type="button" className={'cer-mini' + (formato === k ? '' : ' sec')} onClick={() => mudarFormato(k)}>{t}</button>)}
+            {[['letra', 'Letra'], ['cifra', 'Cifra'], ['grade', 'Grade'], ['graus', 'Graus'], ...(temPartitura ? [['partitura', '🎼 Partitura']] : [])].map(([k, t]) => <button key={k} type="button" className={'cer-mini' + (formato === k ? '' : ' sec')} onClick={() => mudarFormato(k)}>{t}</button>)}
           </span>
         </div>
         {algumCapo && (
@@ -293,6 +310,9 @@ export default function ModoEvento() {
         const forma = m.tom_original ? nomeDoTom(m.tom_original, total - capo) : null;
         const querGrade = formato === 'grade';
         const graus = formato === 'graus'; // graus: cada acorde vira o grau dele no tom da música
+        const pts = partsDe(it);
+        const verPart = formato === 'partitura' && pts.length > 0;
+        const pt = verPart ? (pts.find(x => x.id === partSel[it.id]) || pts[0]) : null;
         const base = mostraCifra ? (querGrade ? (m.grade || (m.cifra ? gerarGrade(m.cifra) : '') || m.cifra) : m.cifra) : (m.letra || letraDaCifra(m.cifra));
         const texto = graus ? paraGraus(m.cifra || '', m.tom_original) : base ? (mostraCifra ? transporCifra(base, total - capo, capo ? forma : (ajuste === 0 && auto !== null ? tom : destino)) : base) : '';
         return (
@@ -321,7 +341,7 @@ export default function ModoEvento() {
             {ativo && (
               <div style={{ marginTop: 12 }}>
                 {m.video && <a className="yt-link" href={m.video} target="_blank" rel="noreferrer">▶ Ouvir no YouTube</a>}
-                {mostraCifra && base && !graus && (
+                {mostraCifra && base && !graus && !verPart && (
                   <div className="row" style={{ marginBottom: 8 }}>
                     <span style={{ fontSize: '.9rem' }}>
                       {capo ? <>Capo na <strong>{capo}ª casa</strong> · formas de <strong>{forma || '?'}</strong>{destino ? <span className="mut"> · soa em {destino}</span> : null}</>
@@ -336,7 +356,19 @@ export default function ModoEvento() {
                     </span>
                   </div>
                 )}
-                {texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>)
+                {verPart && (
+                  <div style={{ marginBottom: 10 }}>
+                    {pts.length > 1 && (
+                      <select value={pt.id} onChange={e => trocarPartitura(it.id, e.target.value)} style={{ marginBottom: 8, width: '100%' }}>
+                        {pts.map(x => <option key={x.id} value={x.id}>{x.tom ? 'Tom ' + x.tom : 'Sem tom informado'}{x.obs ? ' · ' + x.obs : ''}</option>)}
+                      </select>
+                    )}
+                    {pts.length === 1 && (pt.tom || pt.obs) && <p className="mut" style={{ fontSize: '.9rem', margin: '0 0 8px' }}>Partitura{pt.tom ? ' em ' + pt.tom : ''}{pt.obs ? ' · ' + pt.obs : ''}</p>}
+                    <VerPartitura p={pt} />
+                  </div>
+                )}
+                {formato === 'partitura' && pts.length === 0 && it.musica_id && <p className="mut" style={{ fontSize: '.9rem' }}>Nenhuma partitura enviada para esta música. Abaixo, a cifra para acompanhar.</p>}
+                {verPart ? null : texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>)
                   : <p className="mut">{mostraCifra ? 'A cifra desta música ainda não foi cadastrada.' : 'A letra desta música ainda não foi cadastrada.'}</p>}
                 <div id={'fim-' + n}>
                   {n < itens.length - 1
