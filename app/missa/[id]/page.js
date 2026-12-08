@@ -7,6 +7,7 @@ import { dataLonga, dataHoraCurta, dataIso, simples, fmtData } from '@/lib/util'
 import ConviteBotao from '@/components/ConviteBotao';
 import TextoOracao from '@/components/TextoOracao';
 import Rolagem from '@/components/Rolagem';
+import { VerPartitura, arquivoDaPartitura } from '@/components/Partituras';
 import CifraPre from '@/components/CifraPre';
 import { destacarPartes } from '@/components/Destaque';
 import CalibrarVoz from '@/components/CalibrarVoz';
@@ -46,13 +47,15 @@ function gravarLocal(id, dados) {
 }
 
 // Guarda a própria página e os arquivos dela no aparelho (para abrir sem internet)
-async function guardarPagina() {
+async function guardarPagina(comPartituras = false) {
   if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error('Este navegador não permite guardar a página para uso sem internet.');
   await navigator.serviceWorker.register('/sw.js');
   await navigator.serviceWorker.ready;
   const arquivos = performance.getEntriesByType('resource').map(r => r.name)
     .filter(u => u.startsWith(location.origin) && new URL(u).pathname.startsWith('/_next/static/'));
+  if (comPartituras) await import('pdfjs-dist'); // leitor de PDF também fica guardado
   const cache = await caches.open(CACHE);
+  if (comPartituras) await cache.add('/pdf.worker.min.mjs').catch(() => {});
   // também a tela do músico (lista das missas), com os arquivos dela
   const tk = localStorage.getItem('missa:token');
   const extras = [];
@@ -129,6 +132,7 @@ export default function Cerimonia() {
   const [msg, setMsg] = useState('');
   const refs = useRef({});
   const [ajustes, setAjustes] = useState({});
+  const [partSel, setPartSel] = useState({}); // partitura escolhida (por tom) em cada música, neste aparelho
   const [tons, setTons] = useState({}); // tom preferido de cada música (do próprio cantor)
   const [fonte, setFonte] = useState(1);
   const [formato, setFormato] = useState(null);
@@ -175,6 +179,7 @@ export default function Cerimonia() {
   }, []);
   useEffect(() => {
     setAjustes(lerPref(chaveLocal(escala) + ':ajustes', {}));
+    setPartSel(lerPref(chaveLocal(escala) + ':partituras', {}));
     setFonte(lerPref('missa:fonte', 1));
     setFormato(lerPref('missa:formato', null));
     setUsaCapo(lerPref('missa:capo', null));
@@ -204,6 +209,9 @@ export default function Cerimonia() {
     setAjustes(novo); gravarPref(chaveLocal(escala) + ':ajustes', novo);
   };
   const mudarFonte = delta => { const v = Math.min(2, Math.max(0.7, Math.round((fonte + delta) * 10) / 10)); setFonte(v); gravarPref('missa:fonte', v); };
+  // partituras da música, já com os dados de acesso para o servidor conferir (login, link do músico ou convite)
+  const partsDe = i => (i.partituras || []).map(p => ({ ...p, acesso: { missa: escala, token, convite } }));
+  const trocarPartitura = (itemId, pid) => { const novo = { ...partSel, [itemId]: pid }; setPartSel(novo); gravarPref(chaveLocal(escala) + ':partituras', novo); };
   const mudarFormato = v => { setFormato(v); gravarPref('missa:formato', v); };
   const mudarCapo = v => { setUsaCapo(v); gravarPref('missa:capo', v); };
 
@@ -281,7 +289,9 @@ export default function Cerimonia() {
       setD(data); gravarLocal(escala, data);
       await carregarLeituras(data.data_hora);
       await carregarBiblioteca(token, convite);
-      await guardarPagina();
+      const parts = (data.itens || []).flatMap(i => partsDe(i));
+      await guardarPagina(parts.length > 0);
+      for (const p of parts) await arquivoDaPartitura(p).catch(() => {}); // partituras também ficam no aparelho
       try { localStorage.setItem(chaveLocal(escala) + ':pagina', '1'); } catch {}
       setBaixado(true); setMsg('Pronto: esta missa abre neste aparelho mesmo sem internet.');
     } catch (e) {
@@ -314,7 +324,8 @@ export default function Cerimonia() {
   const instr = d.instrumento;
   // Padrão: quem só canta vê a letra; quem toca (ou o administrador) vê a cifra
   const padrao = !instr ? 'cifra' : (tocaAlgo(instr) ? 'cifra' : 'letra');
-  const visao = formato || padrao;
+  const temPartitura = (d.itens || []).some(i => i.partituras?.length);
+  const visao = (formato === 'partitura' && !temPartitura ? null : formato) || padrao;
   const mostraCifra = visao !== 'letra';
   let itens = d.itens || [];
   // Salmo do dia (CNBB): se a missa não tem o momento Salmo, ele entra na posição 4
@@ -391,7 +402,7 @@ export default function Cerimonia() {
           <button type="button" className="sec cer-mini" onClick={() => mudarFonte(-0.1)} aria-label="Diminuir texto">A−</button>
           <button type="button" className="sec cer-mini" onClick={() => mudarFonte(0.1)} aria-label="Aumentar texto">A+</button>
           <span className="row" style={{ gap: 6, marginLeft: 'auto' }}>
-            {[['letra', 'Letra'], ['cifra', 'Cifra'], ['grade', 'Grade'], ['graus', 'Graus']].map(([k, t]) => (
+            {[['letra', 'Letra'], ['cifra', 'Cifra'], ['grade', 'Grade'], ['graus', 'Graus'], ...(temPartitura ? [['partitura', '🎼 Partitura']] : [])].map(([k, t]) => (
               <button key={k} type="button" className={'cer-mini' + (visao === k ? '' : ' sec')} onClick={() => mudarFormato(k)}>{t}</button>
             ))}
           </span>
@@ -538,6 +549,9 @@ export default function Cerimonia() {
         // Grade: a cadastrada na Biblioteca; se não houver, gerada na hora a partir da cifra
         const querGrade = visao === 'grade';
         const graus = visao === 'graus'; // graus: cada acorde vira o grau dele no tom da música
+        const pts = partsDe(i);
+        const verPart = visao === 'partitura' && pts.length > 0; // partitura enviada na Biblioteca
+        const pt = verPart ? (pts.find(x => x.id === partSel[i.id]) || pts[0]) : null;
         const gradeAuto = querGrade && !i.grade && i.cifra ? gerarGrade(i.cifra) : '';
         // letra: a cadastrada; se não houver, a própria cifra sem as linhas de acordes
         const letraVista = i.letra || letraDaCifra(i.cifra);
@@ -572,7 +586,7 @@ export default function Cerimonia() {
                 {i.avulsa && <BuscaAvulsa biblioteca={biblioteca} escolhida={escolhida}
                   onEscolher={id => { setAvulsa(id); setTimeout(() => refs.current[n]?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} />}
                 {voltarOE && n === idxSanto && idxOE >= 0 && <button type="button" className="sec cer-prox" style={{ marginTop: 0, marginBottom: 10 }} onClick={voltarParaOracao}>◂ Voltar à Oração Eucarística</button>}
-                {mostraCifra && base && !graus && (
+                {mostraCifra && base && !graus && !verPart && (
                   <div className="row" style={{ marginBottom: 8 }}>
                     <span style={{ fontSize: '.9rem' }}>
                       {capo ? <>Capo na <strong>{capo}ª casa</strong> · formas de <strong>{forma || '?'}</strong>{destino ? <span className="mut"> · soa em {destino}</span> : null}</>
@@ -591,7 +605,19 @@ export default function Cerimonia() {
                 {aviso && <p className="err" style={{ fontSize: '.9rem' }}>{aviso}</p>}
                 {gradeAuto && <p className="mut" style={{ fontSize: '.9rem' }}>Grade montada automaticamente a partir da cifra, com um acorde por compasso: pode não corresponder aos compassos reais.</p>}
                 {querGrade && !i.grade && !gradeAuto && i.cifra && <p className="mut" style={{ fontSize: '.9rem' }}>Não foi possível montar a grade desta cifra; mostrando a cifra.</p>}
-                {texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>) : !(salmo && ehSalmo(i)) && falta && <p className="mut">{falta}</p>}
+                {verPart && (
+                  <div style={{ marginBottom: 10 }}>
+                    {pts.length > 1 && (
+                      <select value={pt.id} onChange={e => trocarPartitura(i.id, e.target.value)} style={{ marginBottom: 8, width: '100%' }}>
+                        {pts.map(x => <option key={x.id} value={x.id}>{x.tom ? 'Tom ' + x.tom : 'Sem tom informado'}{x.obs ? ' · ' + x.obs : ''}</option>)}
+                      </select>
+                    )}
+                    {pts.length === 1 && (pt.tom || pt.obs) && <p className="mut" style={{ fontSize: '.9rem', margin: '0 0 8px' }}>Partitura{pt.tom ? ' em ' + pt.tom : ''}{pt.obs ? ' · ' + pt.obs : ''}</p>}
+                    <VerPartitura p={pt} />
+                  </div>
+                )}
+                {visao === 'partitura' && pts.length === 0 && i.musica_id && <p className="mut" style={{ fontSize: '.9rem' }}>Nenhuma partitura enviada para esta música. Abaixo, a cifra para acompanhar.</p>}
+                {verPart ? null : texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>) : !(salmo && ehSalmo(i)) && falta && <p className="mut">{falta}</p>}
                 {salmo && ehSalmo(i) && (
                   <div style={{ marginTop: texto ? 14 : 0 }}>
                     <p style={{ margin: '0 0 8px', fontWeight: 600 }}>Salmo do dia <span className="mut">{salmo.referencia}</span></p>

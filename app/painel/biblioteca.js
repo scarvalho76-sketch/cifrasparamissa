@@ -1,4 +1,5 @@
 'use client';
+import { GerenciarPartituras } from '@/components/Partituras';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { gerarGrade, lerTom, letraDaCifra, nomeDoTom } from '@/lib/musica';
@@ -215,17 +216,21 @@ export default function Biblioteca() {
   const [momFiltro, setMomFiltro] = useState('');
   const [tempoFiltro, setTempoFiltro] = useState('');
   const leitura = ehConta(); // amigos só consultam a Biblioteca
+  const [nPart, setNPart] = useState({}); // quantas partituras cada música tem
+  const [partAberta, setPartAberta] = useState(null);
   const [pagina, setPagina] = useState(0);
   useEffect(() => { setPagina(0); }, [filtro, busca, momFiltro, tempoFiltro]);
 
   const carregar = async () => {
     const agora = new Date(Date.now() - 12 * 3600e3).toISOString();
-    const [a, b, m, l] = await Promise.all([
+    const [a, b, m, l, pt] = await Promise.all([
       supabase.from('missa_musicas').select('*').order('nome'),
       supabase.from('missa_itens').select('musica_id, momento, missa_celebracoes!inner(id, data_hora, titulo)').not('musica_id', 'is', null).gte('missa_celebracoes.data_hora', agora),
       supabase.from('missa_momentos').select('id, nome, ordem').eq('ativo', true).order('ordem'),
-      supabase.from('missa_musicas_momentos').select('*')
+      supabase.from('missa_musicas_momentos').select('*'),
+      supabase.from('missa_partituras').select('musica_id')
     ]);
+    const np = {}; (pt.data || []).forEach(x => { np[x.musica_id] = (np[x.musica_id] || 0) + 1; }); setNPart(np);
     setMomentos(m.data || []);
     setLiga(new Set((l.data || []).map(x => x.musica_id + ':' + x.momento_id)));
     setFichas(a.data || []);
@@ -351,6 +356,12 @@ export default function Biblioteca() {
             {x.capo > 0 && <span className="chip on" style={{ cursor: 'default' }}>Capo {x.capo}ª casa</span>}
             {x.cancao_nova && <span className="chip on" style={{ cursor: 'default' }}>Canção Nova</span>}
           </div>
+          {!leitura && <>
+            <div className="row" style={{ justifyContent: 'flex-start', gap: 6, margin: '4px 0' }}>
+              <button type="button" className="sec mini" onClick={() => setPartAberta(partAberta === x.id ? null : x.id)}>🎼 Partituras{nPart[x.id] ? ` (${nPart[x.id]})` : ''} {partAberta === x.id ? '▴' : '▾'}</button>
+            </div>
+            {partAberta === x.id && <GerenciarPartituras musicaId={x.id} onMudou={carregar} />}
+          </>}
           <div className="chips" aria-label="Momentos desta música" style={{ alignItems: 'center', borderTop: '1px dashed var(--line)', paddingTop: 8 }}>
             <span className="mut" style={{ fontSize: '.85rem', marginRight: 2 }}>Momentos:</span>
             {leitura
