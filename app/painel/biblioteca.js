@@ -276,7 +276,7 @@ export default function Biblioteca() {
   const t = simples(busca);
   const faltam = fichas.filter(x => usos[x.id] && !x.cifra.trim());
   const vis = fichas.filter(x => {
-    if (t && !simples(x.nome + ' ' + x.artista).includes(t)) return false;
+    if (t && !simples(x.nome + ' ' + x.artista + ' ' + (x.obs || '')).includes(t)) return false;
     if (tempoFiltro === 'todos' && x.tempos?.length) return false;
     if (tempoFiltro && tempoFiltro !== 'todos' && !(x.tempos || []).includes(tempoFiltro)) return false;
     if (momFiltro === 'nenhum' && momentos.some(m => liga.has(x.id + ':' + m.id))) return false;
@@ -324,7 +324,7 @@ export default function Biblioteca() {
         <button className={filtro === 'faltando' ? 'on' : ''} onClick={() => setFiltro('faltando')}>Sem cifra ou sem tom</button>
       </div>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <input placeholder="Buscar por música ou autor" value={busca} onChange={e => setBusca(e.target.value)} style={{ flex: '1 1 200px' }} />
+        <input placeholder="Buscar por música, autor ou observação" value={busca} onChange={e => setBusca(e.target.value)} style={{ flex: '1 1 200px' }} />
         <select value={momFiltro} onChange={e => setMomFiltro(e.target.value)} style={{ flex: '0 1 220px' }}>
           <option value="">Todos os momentos</option>
           {momentos.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
