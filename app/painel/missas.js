@@ -5,6 +5,7 @@ import { linkWhatsApp } from '@/lib/whatsapp';
 import { lerTom } from '@/lib/musica';
 import { dataLonga, dataCurta, fmtData, fmtHora, juntarDataHora, TEMPOS, buscarLiturgia, ehAclamacao, tempoDaLiturgia, serveNoTempo, chave } from '@/lib/util';
 import { lembretesDoDia, musicasDoLembrete, ehMissaEspecial, missasParecidas } from '@/lib/lembretes';
+import { sequenciaDoDia } from '@/lib/sequencias';
 import { Editor } from './biblioteca';
 import { melodiasDoSalmo, obsDoSalmo } from '@/lib/salmo';
 import ConferirSalmo from '@/components/ConferirSalmo';
@@ -88,6 +89,12 @@ function NovaMissa({ anteriores, onCriada, onCancelar, dataInicial, musicas }) {
       const { data } = await supabase.from('missa_momentos').select('nome, ordem').eq('ativo', true).eq('padrao', true).order('ordem');
       itens = (data || []).filter(m => !(SEM_GLORIA.includes(f.tempo) && m.nome.trim().toLowerCase() === 'glória'))
         .map((m, i) => ({ celebracao_id: c.id, momento: m.nome, ordem: (i + 1) * 10 }));
+      // Páscoa e Pentecostes: a Sequência é obrigatória e entra sozinha, depois das leituras e antes da Aclamação
+      if (sequenciaDoDia({ data: c.data_hora, titulo: f.titulo, celebracao: lit?.celebracao })?.obrigatoria && !itens.some(i => /^sequ/i.test(i.momento))) {
+        const k = itens.findIndex(i => /^aclama/i.test(i.momento));
+        itens.splice(k >= 0 ? k : itens.length, 0, { celebracao_id: c.id, momento: 'Sequência', ordem: 0 });
+        itens = itens.map((i, n) => ({ ...i, ordem: (n + 1) * 10 }));
+      }
     }
     // Antífona da Aclamação ao Evangelho do dia (substitui a da missa copiada)
     const verso = lit?.aclamacao?.verso;
@@ -338,6 +345,16 @@ function Detalhe({ id, musicos, musicas, porMomento, indicadas, momentos, preces
           <div className="mut">{[c.local, c.tempo].filter(Boolean).join(' · ')}</div>
           {c.obs && <p style={{ margin: '6px 0 0' }}>{c.obs}</p>}
           <AvisosDoDia data={c.data_hora} musicas={musicas} />
+          {(() => {
+            const sq = sequenciaDoDia({ data: c.data_hora, titulo: c.titulo });
+            if (!sq || itens.some(i => /^sequ/i.test(i.momento))) return null;
+            return (
+              <div className="aviso-coracao">
+                <strong>📜 Sequência {sq.obrigatoria ? 'obrigatória' : 'facultativa'}</strong> · {sq.nome}. Cantada depois da segunda leitura e antes da Aclamação ao Evangelho.
+                <div style={{ marginTop: 6 }}><button type="button" className="sec mini" onClick={() => inserir('Sequência')}>+ Acrescentar o momento Sequência</button></div>
+              </div>
+            );
+          })()}
           <div className="row" style={{ justifyContent: 'flex-start', gap: 6, marginTop: 8 }}>
             <button className="sec mini" onClick={() => { setF({ ...c, data: fmtData(c.data_hora), hora: fmtHora(c.data_hora) }); setEditando(true); }}>Editar dados</button>
             <ConviteBotao missaId={id} dataHora={c.data_hora} titulo={c.titulo} />
