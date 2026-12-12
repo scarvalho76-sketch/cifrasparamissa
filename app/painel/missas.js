@@ -191,7 +191,7 @@ function Item({ it, n, total, numero, data, tempo, musicas, porMomento, indicada
   // Só as músicas marcadas na Biblioteca para este momento
   const doMomento = indicadas[it.momento.toLowerCase()] || new Set();
   // do momento e do tempo litúrgico da missa (músicas sem tempo marcado servem em todos)
-  let marcadas = musicas.filter(x => doMomento.has(x.id) && serveNoTempo(x, tempo));
+  let marcadas = musicas.filter(x => doMomento.has(x.id) && serveNoTempo(x, tempo, data));
   // Salmo: só as melodias já cadastradas para o salmo do dia (pelo refrão ou pelo número), não a lista toda
   const ehSalmo = /^salmo/i.test(it.momento);
   const doDia = ehSalmo && salmoDia && !todosSalmos ? melodiasDoSalmo(musicas.filter(x => doMomento.has(x.id)), salmoDia) : null;
