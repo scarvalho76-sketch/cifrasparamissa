@@ -55,7 +55,17 @@ export default function Calendario({ onAbrir, onNova, onAbrirEvento, onNovoEvent
   }, [mes, amigos]);
 
   const mudar = d => { const x = new Date(ano, m - 1 + d, 1); setMes(`${x.getFullYear()}-${p2(x.getMonth() + 1)}`); };
-  const hojeMes = () => setMes(`${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`);
+  const [rolarHoje, setRolarHoje] = useState(0); // contador: cada toque em "Hoje" pede a rolagem até o dia de hoje
+  const hojeMes = () => { setMes(`${agora.getFullYear()}-${p2(agora.getMonth() + 1)}`); setRolarHoje(n => n + 1); };
+  useEffect(() => {
+    if (!rolarHoje) return;
+    // espera o mês certo aparecer e rola até o dia de hoje (na grade ou na lista, a que estiver visível)
+    const t = setTimeout(() => {
+      const el = [...document.querySelectorAll('[data-hoje="1"]')].find(e => e.offsetParent !== null);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    return () => clearTimeout(t);
+  }, [rolarHoje]);
   const dias = useMemo(() => { const n = new Date(ano, m, 0).getDate(); return Array.from({ length: n }, (_, k) => new Date(ano, m - 1, k + 1)); }, [ano, m]);
   const porDia = useMemo(() => {
     const r = {};
@@ -138,7 +148,7 @@ export default function Calendario({ onAbrir, onNova, onAbrirEvento, onNovoEvent
         {dias.map(d => {
           const k = chaveDia(d);
           return (
-            <div key={k} className={'cal-dia' + (d.getDay() === 0 ? ' cal-domingo' : '')}>
+            <div key={k} data-hoje={k === hoje ? '1' : undefined} className={'cal-dia' + (d.getDay() === 0 ? ' cal-domingo' : '')}>
               <div className="cal-num-linha">
                 <span className={'cal-num' + (k === hoje ? ' cal-hoje' : '')}>{d.getDate()}</span>
                 <button type="button" className="cal-mais" onClick={() => setEscolha(escolha === k ? null : k)} aria-label={`Criar no dia ${d.getDate()}`}>+</button>
@@ -161,7 +171,7 @@ export default function Calendario({ onAbrir, onNova, onAbrirEvento, onNovoEvent
         {dias.map(d => {
           const k = chaveDia(d); const ms = porDia[k] || [];
           return (
-            <li key={k} className={(ms.length || d.getDay() === 0 ? 'cal-li-cheio' : '') + (k === hoje ? ' cal-li-hoje' : '')}>
+            <li key={k} data-hoje={k === hoje ? '1' : undefined} className={(ms.length || d.getDay() === 0 ? 'cal-li-cheio' : '') + (k === hoje ? ' cal-li-hoje' : '')}>
               <div className="cal-li-data"><strong>{p2(d.getDate())}</strong><span>{DIAS[d.getDay()]}</span></div>
               <div className="cal-li-conteudo">
                 {ms.map(x => <Cartao key={x.id} x={x} />)}
