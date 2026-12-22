@@ -142,6 +142,7 @@ export default function Cerimonia() {
   const [salmo, setSalmo] = useState(null);
   const [biblioteca, setBiblioteca] = useState(null); // para a música avulsa
   const [avulsa, setAvulsa] = useState(null);
+  const [avulsaAG, setAvulsaAG] = useState(null); // música escolhida na hora para a Ação de Graças (quando a missa não trouxe nenhuma)
   const [oeSel, setOeSel] = useState(null);       // Oração Eucarística escolhida na hora
   const [preceSel, setPreceSel] = useState(null); // Credo escolhido na hora (Preces)
   const [celebracaoDia, setCelebracaoDia] = useState(''); // nome da celebração na Liturgia Diária (para saber se é solenidade)
@@ -180,6 +181,7 @@ export default function Cerimonia() {
   useEffect(() => {
     setAjustes(lerPref(chaveLocal(escala) + ':ajustes', {}));
     setPartSel(lerPref(chaveLocal(escala) + ':partituras', {}));
+    setAvulsaAG(lerPref(chaveLocal(escala) + ':ag', null));
     setFonte(lerPref('missa:fonte', 1));
     setFormato(lerPref('missa:formato', null));
     setUsaCapo(lerPref('missa:capo', null));
@@ -351,6 +353,14 @@ export default function Cerimonia() {
     const ev = itens.findIndex(i => i.leitura?.tipo === 'evangelho');
     const k = ev >= 0 ? ev + 1 : itens.findIndex(i => i.numero && i.numero > 5);
     itens = k >= 0 ? [...itens.slice(0, k), v, ...itens.slice(k)] : [...itens, v];
+  }
+  // Ação de Graças sem música escolhida na missa: dá para buscar uma na hora (só neste aparelho, como a música da homilia)
+  {
+    const agEsc = avulsaAG && biblioteca ? biblioteca.find(m => m.id === avulsaAG) : null;
+    const k = itens.findIndex(i => /^a[cç][ãa]o de gra[cç]as/i.test(i.momento || '') && !i.musica_id && !i.prece && !i.leitura);
+    if (k >= 0) itens[k] = { ...itens[k], avulsa: true, avulsaDe: 'ag',
+      ...(agEsc ? { musica_id: agEsc.id, nome: agEsc.nome, artista: agEsc.artista, cifra: agEsc.cifra, letra: agEsc.letra, grade: agEsc.grade,
+        tom_original: agEsc.tom_original, tom: agEsc.tom_padrao || agEsc.tom_original, capo: agEsc.capo || 0 } : {}) };
   }
   // Preces (só aos domingos e nas solenidades): Credo depois da Música durante a homilia (antes do Ofertório)
   // Momento Prece (opcional, escolhido na montagem da missa): mostra a prece escolhida; sem escolha, não aparece
@@ -583,8 +593,8 @@ export default function Cerimonia() {
             {ativo && (
               <div style={{ marginTop: 12 }}>
                 {i.video && <a className="yt-link" href={i.video} target="_blank" rel="noreferrer">▶ Ouvir no YouTube</a>}
-                {i.avulsa && <BuscaAvulsa biblioteca={biblioteca} escolhida={escolhida}
-                  onEscolher={id => { setAvulsa(id); setTimeout(() => refs.current[n]?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} />}
+                {i.avulsa && <BuscaAvulsa biblioteca={biblioteca} escolhida={i.avulsaDe === 'ag' ? (avulsaAG && biblioteca ? biblioteca.find(m => m.id === avulsaAG) : null) : escolhida}
+                  onEscolher={id => { if (i.avulsaDe === 'ag') { setAvulsaAG(id); gravarPref(chaveLocal(escala) + ':ag', id); } else setAvulsa(id); setTimeout(() => refs.current[n]?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} />}
                 {voltarOE && n === idxSanto && idxOE >= 0 && <button type="button" className="sec cer-prox" style={{ marginTop: 0, marginBottom: 10 }} onClick={voltarParaOracao}>◂ Voltar à Oração Eucarística</button>}
                 {mostraCifra && base && !graus && !verPart && (
                   <div className="row" style={{ marginBottom: 8 }}>
