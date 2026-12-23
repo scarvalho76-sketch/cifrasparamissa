@@ -1,4 +1,14 @@
 'use client';
+import { dataLonga } from '@/lib/util';
+
+// Ano litúrgico (A, B ou C): começa no 1º domingo do Advento (4 domingos antes do Natal)
+export function anoLiturgico(dataHora) {
+  const d = new Date(dataHora); const y = d.getFullYear();
+  const natal = new Date(y, 11, 25); const sem = natal.getDay();
+  const advento = new Date(y, 11, 25 - (sem === 0 ? 7 : sem) - 21); // domingo anterior ao Natal menos 3 semanas
+  const inicio = new Date(d.getFullYear(), d.getMonth(), d.getDate()) >= advento ? y : y - 1;
+  return ['A', 'B', 'C'][inicio % 3];
+}
 // Só estes momentos entram na mensagem, na ordem da missa
 const MOMENTOS_DA_MENSAGEM = ['entrada', 'ato penitencial', 'glória', 'ofertório', 'santo', 'cordeiro', 'comunhão', 'ação de graças', 'saída'];
 
@@ -12,7 +22,10 @@ export function mensagemDasMusicas(celebracao, itens, musicas) {
       const quem = m ? [m.nome, m.artista].filter(Boolean).join(' - ') : 'a definir';
       return `${i.momento} - ${quem}`;
     });
-  return linhas.join('\n');
+  const cab = celebracao?.data_hora
+    ? [dataLonga(celebracao.data_hora), [celebracao.titulo, celebracao.tempo, 'Ano ' + anoLiturgico(celebracao.data_hora)].filter(Boolean).join(', '), ''].join('\n')
+    : '';
+  return cab + linhas.join('\n');
 }
 
 // Botão ao lado do link para convidados: abre o WhatsApp com a mensagem pronta; você escolhe o destinatário lá
