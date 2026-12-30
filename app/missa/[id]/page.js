@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { tonsLocais, sincronizarTons, salvarTomPreferido } from '@/lib/tons';
@@ -9,6 +9,8 @@ import TextoOracao from '@/components/TextoOracao';
 import Rolagem from '@/components/Rolagem';
 import { VerPartitura, arquivoDaPartitura } from '@/components/Partituras';
 import CifraPre from '@/components/CifraPre';
+import QuadroAcordes from '@/components/QuadroAcordes';
+import { useAcordes, mapaAcordes } from '@/lib/useAcordes';
 import { destacarPartes } from '@/components/Destaque';
 import CalibrarVoz from '@/components/CalibrarVoz';
 import { transporCifra, distancia, nomeDoTom, lerTom, gerarGrade, letraDaCifra, paraGraus } from '@/lib/musica';
@@ -142,6 +144,9 @@ export default function Cerimonia() {
   const [salmo, setSalmo] = useState(null);
   const [biblioteca, setBiblioteca] = useState(null); // para a música avulsa
   const [avulsa, setAvulsa] = useState(null);
+  const bancoAcordes = useAcordes();
+  const mapaAc = useMemo(() => mapaAcordes(bancoAcordes), [bancoAcordes]);
+  const [afinacao, setAfinacao] = useState('normal'); // afinação do violão deste músico nesta missa
   const [avulsaAG, setAvulsaAG] = useState(null); // música escolhida na hora para a Ação de Graças (quando a missa não trouxe nenhuma)
   const [oeSel, setOeSel] = useState(null);       // Oração Eucarística escolhida na hora
   const [preceSel, setPreceSel] = useState(null); // Credo escolhido na hora (Preces)
@@ -182,6 +187,7 @@ export default function Cerimonia() {
     setAjustes(lerPref(chaveLocal(escala) + ':ajustes', {}));
     setPartSel(lerPref(chaveLocal(escala) + ':partituras', {}));
     setAvulsaAG(lerPref(chaveLocal(escala) + ':ag', null));
+    setAfinacao(lerPref(chaveLocal(escala) + ':afinacao', 'normal'));
     setFonte(lerPref('missa:fonte', 1));
     setFormato(lerPref('missa:formato', null));
     setUsaCapo(lerPref('missa:capo', null));
@@ -628,6 +634,7 @@ export default function Cerimonia() {
                 )}
                 {visao === 'partitura' && pts.length === 0 && i.musica_id && <p className="mut" style={{ fontSize: '.9rem' }}>Nenhuma partitura enviada para esta música. Abaixo, a cifra para acompanhar.</p>}
                 {verPart ? null : texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>) : !(salmo && ehSalmo(i)) && falta && <p className="mut">{falta}</p>}
+                {mostraCifra && comCapo && !graus && !verPart && texto && i.cifra && <QuadroAcordes texto={texto} capo={capo} mapa={mapaAc} afinacao={afinacao} onAfinacao={k => { setAfinacao(k); gravarPref(chaveLocal(escala) + ':afinacao', k); }} />}
                 {salmo && ehSalmo(i) && (
                   <div style={{ marginTop: texto ? 14 : 0 }}>
                     <p style={{ margin: '0 0 8px', fontWeight: 600 }}>Salmo do dia <span className="mut">{salmo.referencia}</span></p>
