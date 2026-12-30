@@ -146,6 +146,7 @@ export default function Cerimonia() {
   const [avulsa, setAvulsa] = useState(null);
   const bancoAcordes = useAcordes();
   const mapaAc = useMemo(() => mapaAcordes(bancoAcordes), [bancoAcordes]);
+  const [diagramas, setDiagramas] = useState(false); // mostrar o quadro de acordes (desligado por padrão)
   const [afinacao, setAfinacao] = useState('normal'); // afinação do violão deste músico nesta missa
   const [avulsaAG, setAvulsaAG] = useState(null); // música escolhida na hora para a Ação de Graças (quando a missa não trouxe nenhuma)
   const [oeSel, setOeSel] = useState(null);       // Oração Eucarística escolhida na hora
@@ -188,6 +189,7 @@ export default function Cerimonia() {
     setPartSel(lerPref(chaveLocal(escala) + ':partituras', {}));
     setAvulsaAG(lerPref(chaveLocal(escala) + ':ag', null));
     setAfinacao(lerPref(chaveLocal(escala) + ':afinacao', 'normal'));
+    setDiagramas(lerPref('missa:diagramas', false) === true);
     setFonte(lerPref('missa:fonte', 1));
     setFormato(lerPref('missa:formato', null));
     setUsaCapo(lerPref('missa:capo', null));
@@ -436,6 +438,12 @@ export default function Cerimonia() {
         )}
         <CalibrarVoz />
         <p className="mut" style={{ fontSize: '.8rem', margin: '8px 0 0' }}>Pedal ou teclado: ← rolagem · → próxima seção · ↑ ↓ mover o texto</p>
+        {mostraCifra && comCapo && (
+          <label className="row" style={{ marginTop: 10, justifyContent: 'flex-start', gap: 8, cursor: 'pointer' }}>
+            <input type="checkbox" checked={diagramas} onChange={e => { setDiagramas(e.target.checked); gravarPref('missa:diagramas', e.target.checked); }} />
+            <span style={{ fontSize: '.95rem' }}>Mostrar diagramas dos acordes</span>
+          </label>
+        )}
         {algumCapo && (
           <div className="row" style={{ marginTop: 10, justifyContent: 'flex-start' }}>
             <span className="mut" style={{ fontSize: '.9rem' }}>Capotraste</span>
@@ -634,7 +642,7 @@ export default function Cerimonia() {
                 )}
                 {visao === 'partitura' && pts.length === 0 && i.musica_id && <p className="mut" style={{ fontSize: '.9rem' }}>Nenhuma partitura enviada para esta música. Abaixo, a cifra para acompanhar.</p>}
                 {verPart ? null : texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>) : !(salmo && ehSalmo(i)) && falta && <p className="mut">{falta}</p>}
-                {mostraCifra && comCapo && !graus && !verPart && texto && i.cifra && <QuadroAcordes texto={texto} capo={capo} mapa={mapaAc} afinacao={afinacao} onAfinacao={k => { setAfinacao(k); gravarPref(chaveLocal(escala) + ':afinacao', k); }} />}
+                {diagramas && mostraCifra && comCapo && !graus && !verPart && texto && i.cifra && <QuadroAcordes texto={texto} capo={capo} mapa={mapaAc} afinacao={afinacao} onAfinacao={k => { setAfinacao(k); gravarPref(chaveLocal(escala) + ':afinacao', k); }} />}
                 {salmo && ehSalmo(i) && (
                   <div style={{ marginTop: texto ? 14 : 0 }}>
                     <p style={{ margin: '0 0 8px', fontWeight: 600 }}>Salmo do dia <span className="mut">{salmo.referencia}</span></p>

@@ -13,7 +13,8 @@ export default function QuadroAcordes({ texto, capo = 0, mapa, afinacao, onAfina
   const itens = useMemo(() => nomes.map(n => {
     if (afinacao === 'opend') { // acorde real (forma + capo), calculado para a Open D
       const real = capo ? transporAcorde(n, capo) : n;
-      const g = acordeOpenD(real);
+      const salvo = mapa?.[chaveAcorde(real)]; // forma da Open D gravada à mão em Configurações → Acordes, se houver
+      const g = salvo?.casas_open_d ? { casas: salvo.casas_open_d, dedos: salvo.dedos_open_d } : acordeOpenD(real);
       return { nome: real, casas: g?.casas, dedos: g?.dedos };
     }
     const a = mapa?.[chaveAcorde(n)];

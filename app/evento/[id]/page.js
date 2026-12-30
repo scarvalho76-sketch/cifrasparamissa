@@ -52,6 +52,7 @@ export default function ModoEvento() {
   const [usaCapo, setUsaCapo] = useState(true);
   const bancoAcordes = useAcordes();
   const mapaAc = useMemo(() => mapaAcordes(bancoAcordes), [bancoAcordes]);
+  const [diagramas, setDiagramas] = useState(false); // mostrar o quadro de acordes (desligado por padrão)
   const [afinacao, setAfinacao] = useState('normal'); // afinação do violão deste músico neste evento
   const [quebrar, setQuebrar] = useState(true);
   const [ajustes, setAjustes] = useState({});
@@ -111,6 +112,7 @@ export default function ModoEvento() {
   }, [d?.evento?.tipo, id]);
 
   useEffect(() => {
+    setDiagramas(lerPref('missa:diagramas', false) === true);
     setFonte(lerPref('missa:fonte', 1)); setFormato(lerPref('missa:formato', 'cifra') || 'cifra');
     setUsaCapo(lerPref('missa:capo', true) ?? true); setQuebrar(lerPref('missa:quebrar', true)); setAjustes(lerPref(chave(id) + ':ajustes', {})); setAfinacao(lerPref(chave(id) + ':afinacao', 'normal'));
     let cv = new URLSearchParams(location.search).get('c');
@@ -265,6 +267,12 @@ export default function ModoEvento() {
             {[['letra', 'Letra'], ['cifra', 'Cifra'], ['grade', 'Grade'], ['graus', 'Graus'], ...(temPartitura ? [['partitura', '🎼 Partitura']] : [])].map(([k, t]) => <button key={k} type="button" className={'cer-mini' + (formato === k ? '' : ' sec')} onClick={() => mudarFormato(k)}>{t}</button>)}
           </span>
         </div>
+        {mostraCifra && usaCapo && (
+          <label className="row" style={{ marginTop: 10, justifyContent: 'flex-start', gap: 8, cursor: 'pointer' }}>
+            <input type="checkbox" checked={diagramas} onChange={e => { setDiagramas(e.target.checked); gravarPref('missa:diagramas', e.target.checked); }} />
+            <span style={{ fontSize: '.95rem' }}>Mostrar diagramas dos acordes</span>
+          </label>
+        )}
         {algumCapo && (
           <div className="row" style={{ marginTop: 10, justifyContent: 'flex-start' }}>
             <span className="mut" style={{ fontSize: '.9rem' }}>Capotraste</span>
@@ -375,7 +383,7 @@ export default function ModoEvento() {
                 {formato === 'partitura' && pts.length === 0 && it.musica_id && <p className="mut" style={{ fontSize: '.9rem' }}>Nenhuma partitura enviada para esta música. Abaixo, a cifra para acompanhar.</p>}
                 {verPart ? null : texto ? (mostraCifra ? <CifraPre texto={texto} fonte={fonte} quebrar={quebrar} /> : <pre className="cer-letra" style={{ fontSize: `${1.15 * fonte}rem` }}>{destacarPartes(texto, false)}</pre>)
                   : <p className="mut">{mostraCifra ? 'A cifra desta música ainda não foi cadastrada.' : 'A letra desta música ainda não foi cadastrada.'}</p>}
-                {mostraCifra && usaCapo && !graus && !verPart && texto && m.cifra && <QuadroAcordes texto={texto} capo={capo} mapa={mapaAc} afinacao={afinacao} onAfinacao={k => { setAfinacao(k); gravarPref(chave(id) + ':afinacao', k); }} />}
+                {diagramas && mostraCifra && usaCapo && !graus && !verPart && texto && m.cifra && <QuadroAcordes texto={texto} capo={capo} mapa={mapaAc} afinacao={afinacao} onAfinacao={k => { setAfinacao(k); gravarPref(chave(id) + ':afinacao', k); }} />}
                 <div id={'fim-' + n}>
                   {n < itens.length - 1
                     ? <button className="cer-prox" onClick={() => abrir(n + 1)}>Próxima música ▸ {itens[n + 1].m?.nome || ''}</button>
