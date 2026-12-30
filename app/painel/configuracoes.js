@@ -5,9 +5,10 @@ import Musicos from './musicos';
 import Momentos from './momentos';
 import Oracoes from './oracoes';
 import Amigos from './amigos';
+import Acordes from './acordes';
 
-// Configurações (só o administrador): Músicos, Momentos, Orações e Amigos num só lugar
-const SECOES = [['musicos', '🎸 Músicos'], ['momentos', '🔢 Momentos'], ['oracoes', '✝ Orações'], ['amigos', '👥 Amigos']];
+// Configurações (só o administrador): Músicos, Momentos, Orações, Amigos e Acordes num só lugar
+const SECOES = [['musicos', '🎸 Músicos'], ['momentos', '🔢 Momentos'], ['oracoes', '✝ Orações'], ['amigos', '👥 Amigos'], ['acordes', '🎼 Acordes']];
 
 export default function Configuracoes() {
   const [secao, setSecao] = useState('musicos');
@@ -24,6 +25,7 @@ export default function Configuracoes() {
       {secao === 'momentos' && <Momentos />}
       {secao === 'oracoes' && <Oracoes />}
       {secao === 'amigos' && <Amigos />}
+      {secao === 'acordes' && <Acordes />}
     </>
   );
 }

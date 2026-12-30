@@ -267,3 +267,8 @@ a.botao.sec{background:transparent;color:var(--ouro-escuro)}
 
 
 
+
+/* Banco de acordes (Configurações) */
+.acordes-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:8px}
+.acorde-item{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--card,#fffdf8);border:1px solid var(--line,#e3d9c3);border-radius:10px;padding:8px 4px 2px;color:inherit;cursor:pointer;min-height:0}
+.acorde-nome{font-weight:700;color:var(--ouro,#b08a3e)}
